@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="VIX Monitor — Indicateur Pine Script v5 pour TradingView. 4 zones de volatilité, SMA 20, Range 52 semaines, 4 alertes. 5€/mois.">
+<meta name="keywords" content="VIX, TradingView, Pine Script, indicateur, volatilité, trading, alerte, marché">
+<meta property="og:title" content="VIX Monitor — Lisez la Peur du Marché">
+<meta property="og:description" content="Indicateur Pine Script v5 pour TradingView. 4 zones de volatilité, alertes automatiques. 5€/mois.">
+<meta property="og:type" content="website">
+<title>VIX Monitor — Lisez la Peur du Marché | TradingView Pine Script</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* === RESET === */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+img,svg{display:block;max-width:100%}
+a{cursor:pointer}
+
+/* === TOKENS === */
+:root{
+  --fear:#ff4d4d;
+  --warn:#ffd700;
+  --calm:#00ff9d;
+  --neu:#a78bfa;
+  --bg:#07071a;
+  --bg2:#0d0d24;
+  --bg3:#13132e;
+  --bg4:#1a1a3a;
+  --border:rgba(120,120,220,0.15);
+  --border2:rgba(120,120,220,0.28);
+  --txt:#c8c8e8;
+  --txt2:#6666a0;
+  --txt3:#9999cc;
+  --white:#eeeeff;
+}
+
+/* === BASE === */
+body{
+  font-family:'Space Grotesk',sans-serif;
+  background:var(--bg);
+  color:var(--txt);
+  overflow-x:hidden;
+  line-height:1.6;
+}
+
+/* === CANVAS BG === */
+#bg-canvas{
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  width:100%;
+  height:100%;
+}
+
+/* === NAV === */
+nav{
+  position:fixed;top:0;left:0;right:0;z-index:500;
+  padding:1.1rem 3rem;
+  display:flex;align-items:center;justify-content:space-between;
+  background:transparent;
+  border-bottom:1px solid transparent;
+  transition:background .5s ease,backdrop-filter .5s ease,border-color .5s ease;
+}
+nav.scrolled{
+  background:rgba(7,7,26,0.92);
+  -webkit-backdrop-filter:blur(20px);
+  backdrop-filter:blur(20px);
+  border-color:var(--border);
+}
+.logo{
+  font-family:'JetBrains Mono',monospace;
+  font-size:.95rem;font-weight:700;
+  color:var(--calm);text-decoration:none;letter-spacing:.1em;
+}
+.logo span{color:var(--neu);opacity:.7}
+nav ul{display:flex;gap:2.5rem;list-style:none}
+nav ul a{
+  color:var(--txt2);text-decoration:none;
+  font-size:.82rem;font-weight:500;
+  letter-spacing:.06em;text-transform:uppercase;
+  transition:color .2s;
+}
+nav ul a:hover{color:var(--white)}
+.nav-cta{
+  font-size:.8rem;font-weight:700;letter-spacing:.06em;
+  text-decoration:none;text-transform:uppercase;
+  border:1px solid var(--calm);
+  color:var(--calm);
+  padding:.4rem 1.2rem;border-radius:3px;
+  transition:background .2s,color .2s;
+}
+.nav-cta:hover{background:var(--calm);color:#000}
+
+/* === HERO === */
+.hero{
+  min-height:100vh;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:8rem 2rem 5rem;
+  text-align:center;
+  position:relative;z-index:1;
+}
+.hero-eyebrow{
+  font-family:'JetBrains Mono',monospace;
+  font-size:.7rem;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--neu);border:1px solid rgba(167,139,250,.3);
+  padding:.4rem 1.2rem;border-radius:50px;
+  display:inline-block;margin-bottom:2.5rem;
+  opacity:0;transform:translateY(18px);
+  animation:fadeUp .7s .2s ease forwards;
+}
+h1{
+  font-size:clamp(2.6rem,7.5vw,6rem);
+  font-weight:700;line-height:1.05;
+  color:var(--white);margin-bottom:1.8rem;
+  opacity:0;transform:translateY(28px);
+  animation:fadeUp .8s .35s ease forwards;
+}
+.h1-line2{
+  display:block;font-weight:300;
+  font-size:.55em;color:var(--txt3);
+  margin-top:.4em;letter-spacing:.04em;
+}
+.grad-text{
+  font-style:normal;
+  background:linear-gradient(90deg,var(--fear) 0%,var(--warn) 48%,var(--calm) 100%);
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+  background-size:200%;
+  animation:gradShift 18s ease infinite;
+}
+@keyframes gradShift{0%,100%{background-position:0%}50%{background-position:100%}}
+.hero-sub{
+  font-size:1.05rem;color:var(--txt2);
+  max-width:520px;margin:0 auto 3rem;line-height:1.85;
+  opacity:0;transform:translateY(18px);
+  animation:fadeUp .7s .5s ease forwards;
+}
+.hero-actions{
+  display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;
+  margin-bottom:3.5rem;
+  opacity:0;transform:translateY(18px);
+  animation:fadeUp .7s .65s ease forwards;
+}
+.btn-primary{
+  background:var(--calm);color:#000;
+  padding:.9rem 2.4rem;border-radius:3px;
+  font-family:'Space Grotesk',sans-serif;
+  font-weight:700;font-size:.92rem;
+  text-decoration:none;letter-spacing:.06em;text-transform:uppercase;
+  display:inline-block;
+  box-shadow:0 0 28px rgba(0,255,157,.22);
+  transition:transform .2s ease,box-shadow .2s ease;
+}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 0 55px rgba(0,255,157,.5)}
+.btn-ghost{
+  background:transparent;color:var(--txt3);
+  padding:.9rem 2.4rem;border-radius:3px;
+  border:1px solid var(--border2);
+  font-family:'Space Grotesk',sans-serif;
+  font-weight:600;font-size:.92rem;
+  text-decoration:none;letter-spacing:.06em;text-transform:uppercase;
+  display:inline-block;
+  transition:border-color .2s,color .2s,background .2s;
+}
+.btn-ghost:hover{border-color:var(--neu);color:var(--white);background:rgba(167,139,250,.07)}
+.hero-trust{
+  display:flex;gap:2.5rem;justify-content:center;flex-wrap:wrap;
+  font-family:'JetBrains Mono',monospace;
+  font-size:.68rem;color:var(--txt2);letter-spacing:.08em;
+  opacity:0;animation:fadeUp .7s .8s ease forwards;
+}
+.hero-trust li{list-style:none;display:flex;align-items:center;gap:.5rem}
+.hero-trust li::before{
+  content:'';width:6px;height:6px;border-radius:50%;
+  background:var(--calm);flex-shrink:0;
+  box-shadow:0 0 8px var(--calm);
+}
+.scroll-hint{
+  position:absolute;bottom:2.5rem;left:50%;transform:translateX(-50%);
+  display:flex;flex-direction:column;align-items:center;gap:.5rem;
+  font-family:'JetBrains Mono',monospace;
+  font-size:.6rem;color:var(--txt2);letter-spacing:.12em;
+  opacity:0;animation:fadeUp .7s 1.2s ease forwards;
+}
+.scroll-line{
+  width:1px;height:38px;
+  background:linear-gradient(to bottom,var(--calm),transparent);
+  animation:sPulse 3.5s ease infinite;
+}
+@keyframes sPulse{0%,100%{opacity:.3}50%{opacity:1}}
+@keyframes fadeUp{to{opacity:1;transform:translateY(0)}}
+
+/* === WIDGET PREVIEW === */
+.preview-wrap{
+  position:relative;z-index:1;
+  max-width:740px;margin:0 auto;padding:0 1.5rem;
+}
+.preview-glow{
+  position:absolute;top:10%;left:50%;transform:translateX(-50%);
+  width:580px;height:280px;
+  background:radial-gradient(ellipse,rgba(0,255,157,.07),transparent 70%);
+  pointer-events:none;
+}
+.tv-frame{
+  background:var(--bg2);
+  border:1px solid var(--border2);
+  border-radius:10px;overflow:hidden;
+  box-shadow:0 40px 80px rgba(0,0,0,.65),inset 0 0 0 1px rgba(255,255,255,.04);
+  transition:transform .5s ease,box-shadow .5s ease;
+}
+.tv-frame:hover{
+  transform:translateY(-4px);
+  box-shadow:0 60px 100px rgba(0,0,0,.7),0 0 40px rgba(0,255,157,.06);
+}
+.tv-bar{
+  background:var(--bg3);border-bottom:1px solid var(--border);
+  padding:.65rem 1rem;display:flex;align-items:center;gap:.55rem;
+}
+.tv-dot{width:10px;height:10px;border-radius:50%}
+.tv-title{
+  font-family:'JetBrains Mono',monospace;
+  font-size:.68rem;color:var(--txt2);margin-left:.4rem;
+}
+.tv-body{
+  padding:1.5rem;
+  display:grid;grid-template-columns:1fr 210px;gap:1.5rem;
+  align-items:start;
+}
+.vix-table{
+  background:#080818;border:1px solid var(--border);
+  border-radius:6px;overflow:hidden;
+  font-family:'JetBrains Mono',monospace;font-size:.7rem;
+}
+.tbl-header{
+  background:var(--bg4);text-align:center;padding:.55rem;
+  color:var(--neu);font-size:.78rem;font-weight:700;letter-spacing:.12em;
+  border-bottom:1px solid var(--border);
+}
+.tbl-section{
+  background:rgba(13,13,35,.9);text-align:center;padding:.28rem;
+  color:#44446a;font-size:.6rem;letter-spacing:.1em;
+  border-bottom:1px solid rgba(40,40,80,.5);
+}
+.tbl-row{
+  display:grid;grid-template-columns:1fr 1fr;
+  border-bottom:1px solid rgba(40,40,80,.4);
+}
+.tbl-row:last-of-type{border-bottom:none}
+.tbl-cell{padding:.32rem .7rem;color:var(--txt2)}
+.tbl-val{padding:.32rem .7rem;text-align:right;transition:color .4s}
+.tbl-footer{
+  padding:.4rem .7rem;color:#33335a;
+  font-size:.56rem;text-align:center;
+}
+
+/* === STATS === */
+.stats-strip{
+  display:grid;grid-template-columns:repeat(4,1fr);
+  gap:1px;background:var(--border);
+  border:1px solid var(--border);border-radius:8px;overflow:hidden;
+  margin-top:4rem;position:relative;z-index:1;
+}
+.stat-item{
+  background:var(--bg2);padding:1.8rem;text-align:center;
+  transition:background .3s;position:relative;overflow:hidden;
+}
+.stat-item::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(0,255,157,.04),transparent 60%);
+  opacity:0;transition:opacity .3s;
+}
+.stat-item:hover{background:var(--bg3)}
+.stat-item:hover::before{opacity:1}
+.stat-num{
+  font-size:2.5rem;font-weight:700;color:var(--white);
+  display:block;line-height:1;margin-bottom:.4rem;
+}
+.stat-label{
+  font-family:'JetBrains Mono',monospace;
+  font-size:.64rem;color:var(--txt2);letter-spacing:.08em;text-transform:uppercase;
+}
+
+/* === SECTIONS === */
+.section{padding:7rem 0;position:relative;z-index:1}
+.container{max-width:1020px;margin:0 auto;padding:0 2rem}
+.section-tag{
+  font-family:'JetBrains Mono',monospace;
+  font-size:.65rem;color:var(--neu);letter-spacing:.2em;text-transform:uppercase;
+  display:inline-flex;align-items:center;gap:.6rem;margin-bottom:1.2rem;
+}
+.section-tag::before{content:'';width:20px;height:1px;background:var(--neu);opacity:.6}
+h2{
+  font-size:clamp(1.9rem,4vw,3rem);font-weight:700;
+  color:var(--white);line-height:1.1;margin-bottom:1rem;
+}
+.section-sub{
+  font-size:1rem;color:var(--txt2);
+  max-width:480px;line-height:1.85;margin-bottom:3.5rem;
+}
+
+/* === REVEAL ON SCROLL === */
+.reveal{opacity:0;transform:translateY(28px);transition:opacity .75s ease,transform .75s ease}
+.reveal.visible{opacity:1;transform:none}
+.reveal-l{opacity:0;transform:translateX(-28px);transition:opacity .75s ease,transform .75s ease}
+.reveal-l.visible{opacity:1;transform:none}
+
+/* === FEATURES === */
+.features-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));
+  gap:1px;background:var(--border);
+  border:1px solid var(--border);border-radius:10px;overflow:hidden;
+}
+.feature-card{
+  background:var(--bg2);padding:2.2rem;
+  position:relative;overflow:hidden;transition:background .3s;
+}
+.feature-card::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--neu),transparent);
+  transform:scaleX(0);transition:transform .4s ease;
+}
+.feature-card:hover::after{transform:scaleX(1)}
+.feature-card:hover{background:var(--bg3)}
+.feat-icon{
+  width:44px;height:44px;
+  background:rgba(167,139,250,.08);
+  border:1px solid rgba(167,139,250,.2);
+  border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.25rem;margin-bottom:1.4rem;
+  transition:border-color .3s,background .3s;
+}
+.feature-card:hover .feat-icon{background:rgba(167,139,250,.15);border-color:rgba(167,139,250,.4)}
+.feature-card h3{font-size:1rem;font-weight:700;color:var(--white);margin-bottom:.6rem}
+.feature-card p{font-size:.86rem;color:var(--txt2);line-height:1.75}
+
+/* === ZONES TABLE === */
+.zones-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.zones-table{
+  width:100%;border-collapse:collapse;
+  font-family:'JetBrains Mono',monospace;font-size:.8rem;margin-top:2rem;
+  min-width:600px;
+}
+.zones-table th{
+  background:var(--bg3);color:var(--txt2);
+  font-size:.63rem;letter-spacing:.1em;text-transform:uppercase;
+  padding:.8rem 1.1rem;text-align:left;
+  border-bottom:1px solid var(--border);
+}
+.zones-table td{
+  padding:.9rem 1.1rem;
+  border-bottom:1px solid rgba(40,40,80,.5);
+  vertical-align:middle;transition:background .2s;
+}
+.zones-table tr:hover td{background:rgba(255,255,255,.02)}
+.zones-table tr:last-child td{border-bottom:none}
+.zone-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:middle}
+.badge{
+  display:inline-block;padding:.2rem .75rem;border-radius:3px;
+  font-size:.63rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+}
+
+/* === STEPS === */
+.steps{display:flex;flex-direction:column;position:relative}
+.steps::before{
+  content:'';position:absolute;left:19px;top:32px;bottom:32px;
+  width:1px;background:linear-gradient(to bottom,var(--neu),rgba(167,139,250,0));
+}
+.step{display:flex;gap:2rem;padding:2rem 0;border-bottom:1px solid var(--border)}
+.step:last-child{border-bottom:none}
+.step-num{
+  font-family:'JetBrains Mono',monospace;
+  width:40px;height:40px;flex-shrink:0;
+  background:var(--bg3);border:1px solid rgba(167,139,250,.3);
+  border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:.78rem;font-weight:700;color:var(--neu);
+  position:relative;z-index:1;
+  transition:background .3s,border-color .3s,box-shadow .3s;
+}
+.step:hover .step-num{
+  background:rgba(167,139,250,.12);border-color:var(--neu);
+  box-shadow:0 0 18px rgba(167,139,250,.2);
+}
+.step h3{font-size:1rem;font-weight:700;color:var(--white);margin-bottom:.4rem}
+.step p{font-size:.88rem;color:var(--txt2);line-height:1.75}
+code{font-family:'JetBrains Mono',monospace;color:var(--neu);font-size:.84em}
+
+/* === PRICING === */
+.pricing-card{
+  background:var(--bg2);border:1px solid var(--border2);
+  border-radius:14px;padding:3.5rem;
+  max-width:540px;width:100%;margin:0 auto;
+  position:relative;overflow:hidden;
+}
+.pricing-card::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse 60% 40% at 50% 0%,rgba(0,255,157,.05),transparent);
+  pointer-events:none;
+}
+.pricing-card::after{
+  content:'';position:absolute;top:0;left:10%;right:10%;height:1px;
+  background:linear-gradient(90deg,transparent,var(--calm),transparent);
+}
+.pricing-top{
+  text-align:center;margin-bottom:2rem;
+  font-family:'JetBrains Mono',monospace;
+  font-size:.63rem;letter-spacing:.18em;color:var(--calm);text-transform:uppercase;
+}
+.price-block{text-align:center;margin-bottom:2.5rem}
+.price-num{font-size:5.5rem;font-weight:700;color:var(--white);line-height:1}
+.price-num sup{font-size:2rem;color:var(--calm);vertical-align:super}
+.price-period{color:var(--txt2);font-size:.88rem;margin-top:.5rem}
+.price-note{
+  font-family:'JetBrains Mono',monospace;
+  font-size:.66rem;color:var(--txt2);letter-spacing:.06em;
+  text-align:center;margin-bottom:2rem;
+}
+.feat-list{list-style:none;margin-bottom:2.5rem}
+.feat-list li{
+  padding:.72rem 0;
+  border-bottom:1px solid rgba(40,40,80,.5);
+  font-size:.9rem;color:var(--txt);
+  display:flex;align-items:center;gap:.9rem;
+}
+.feat-list li:last-child{border-bottom:none}
+.feat-list li::before{
+  content:"\2713";color:var(--calm);font-weight:700;flex-shrink:0;
+  font-family:'JetBrains Mono',monospace;
+}
+.btn-full{
+  display:block;width:100%;background:var(--calm);color:#000;
+  padding:1.1rem;border-radius:4px;
+  font-family:'Space Grotesk',sans-serif;
+  font-weight:700;font-size:1rem;text-align:center;text-decoration:none;
+  letter-spacing:.06em;text-transform:uppercase;
+  box-shadow:0 0 28px rgba(0,255,157,.22);
+  transition:box-shadow .3s ease,transform .2s ease;
+}
+.btn-full:hover{box-shadow:0 0 55px rgba(0,255,157,.5);transform:translateY(-1px)}
+.secure-note{
+  text-align:center;margin-top:1rem;
+  font-family:'JetBrains Mono',monospace;
+  font-size:.64rem;color:var(--txt2);letter-spacing:.06em;
+}
+
+/* === FAQ === */
+.faq-list{max-width:700px;margin:0 auto}
+details{border-bottom:1px solid var(--border)}
+summary{
+  padding:1.35rem 0;cursor:pointer;
+  font-weight:600;font-size:.95rem;color:var(--txt3);
+  list-style:none;
+  display:flex;justify-content:space-between;align-items:center;
+  transition:color .2s;
+  -webkit-user-select:none;user-select:none;
+}
+summary:hover{color:var(--white)}
+summary::-webkit-details-marker{display:none}
+summary::after{
+  content:"+";color:var(--neu);
+  font-family:'JetBrains Mono',monospace;font-size:1.3rem;
+  transition:transform .3s ease;flex-shrink:0;
+}
+details[open] summary{color:var(--white)}
+details[open] summary::after{transform:rotate(45deg)}
+details p{padding:0 0 1.4rem;font-size:.88rem;color:var(--txt2);line-height:1.8}
+
+/* === CTA FINAL === */
+.cta-section{
+  padding:8rem 0;text-align:center;
+  position:relative;z-index:1;border-top:1px solid var(--border);
+}
+.cta-section h2{margin-bottom:1rem}
+.cta-section p{color:var(--txt2);margin-bottom:2.5rem;font-size:1rem}
+.cta-glow{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:500px;height:280px;
+  background:radial-gradient(ellipse,rgba(167,139,250,.07),transparent 70%);
+  pointer-events:none;
+}
+
+/* === FOOTER === */
+footer{
+  border-top:1px solid var(--border);
+  padding:2.5rem 2rem;text-align:center;
+  position:relative;z-index:1;
+  font-family:'JetBrains Mono',monospace;
+  font-size:.68rem;color:var(--txt2);
+}
+.footer-logo{
+  color:var(--calm);font-size:.9rem;
+  margin-bottom:.6rem;display:block;letter-spacing:.1em;
+  text-decoration:none;
+}
+.footer-logo span{color:var(--neu)}
+.disclaimer{
+  max-width:600px;margin:.8rem auto 0;
+  line-height:1.7;color:#3a3a5a;font-size:.6rem;
+}
+
+/* === DIVIDER === */
+.divider{
+  height:1px;
+  background:linear-gradient(90deg,transparent,var(--border2),transparent);
+  position:relative;z-index:1;
+}
+
+/* === RESPONSIVE === */
+@media(max-width:760px){
+  nav{padding:1rem 1.2rem}
+  nav ul{display:none}
+  .tv-body{grid-template-columns:1fr}
+  .stats-strip{grid-template-columns:1fr 1fr}
+  .pricing-card{padding:2rem 1.5rem}
+  h1{font-size:2.5rem}
+}
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+<!-- NAV -->
+<nav id="nav" role="navigation" aria-label="Navigation principale">
+  <a class="logo" href="#"><span>[</span>VIX_MONITOR<span>]</span></a>
+  <ul>
+    <li><a href="#features">Fonctionnalités</a></li>
+    <li><a href="#how">Méthode</a></li>
+    <li><a href="#pricing">Tarif</a></li>
+    <li><a href="#faq">FAQ</a></li>
+  </ul>
+  <a href="https://fr.tradingview.com/script/UxK5CHaO/" class="nav-cta" target="_blank" rel="noopener">5 € / mois →</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero" id="hero">
+  <p class="hero-eyebrow">Pine Script v5 · TradingView · Indicateur Pro</p>
+  <h1>Lisez la <em class="grad-text">peur du marché</em><span class="h1-line2">en temps réel — sans ambiguïté</span></h1>
+  <p class="hero-sub">Un moniteur VIX complet qui transforme l'indice de volatilité en signal lisible — zone, tendance et conviction — instantanément.</p>
+  <div class="hero-actions">
+    <a href="https://fr.tradingview.com/script/UxK5CHaO/" class="btn-primary" target="_blank" rel="noopener">Obtenir pour 5 €/mois</a>
+    <a href="#features" class="btn-ghost">Voir les fonctionnalités</a>
+  </div>
+  <ul class="hero-trust">
+    <li>Sans engagement</li>
+    <li>Accès immédiat</li>
+    <li>Mises à jour incluses</li>
+  </ul>
+  <div class="scroll-hint" aria-hidden="true">SCROLL<div class="scroll-line"></div></div>
+</section>
+
+<!-- WIDGET PREVIEW -->
+<div class="preview-wrap reveal">
+  <div class="preview-glow" aria-hidden="true"></div>
+  <div class="tv-frame">
+    <div class="tv-bar" aria-hidden="true">
+      <div class="tv-dot" style="background:#ff5f57"></div>
+      <div class="tv-dot" style="background:#febc2e"></div>
+      <div class="tv-dot" style="background:#28c840"></div>
+      <span class="tv-title">TradingView · VIX · Daily · VIX Monitor</span>
+    </div>
+    <div class="tv-body">
+      <svg viewBox="0 0 420 220" xmlns="http://www.w3.org/2000/svg" aria-label="Graphique VIX simulé" role="img">
+        <line x1="0" y1="44" x2="420" y2="44" stroke="rgba(100,100,180,0.09)" stroke-width="1"/>
+        <line x1="0" y1="88" x2="420" y2="88" stroke="rgba(100,100,180,0.09)" stroke-width="1"/>
+        <line x1="0" y1="132" x2="420" y2="132" stroke="rgba(100,100,180,0.09)" stroke-width="1"/>
+        <line x1="0" y1="176" x2="420" y2="176" stroke="rgba(100,100,180,0.09)" stroke-width="1"/>
+        <line x1="0" y1="28" x2="420" y2="28" stroke="rgba(255,0,0,0.28)" stroke-width="1" stroke-dasharray="4,4"/>
+        <text x="8" y="25" font-family="JetBrains Mono,monospace" font-size="9" fill="rgba(255,80,80,0.6)">40 — Panique</text>
+        <line x1="0" y1="80" x2="420" y2="80" stroke="rgba(255,77,77,0.38)" stroke-width="1.5" stroke-dasharray="5,3"/>
+        <text x="8" y="77" font-family="JetBrains Mono,monospace" font-size="9" fill="rgba(255,100,100,0.7)">30 — Peur</text>
+        <line x1="0" y1="140" x2="420" y2="140" stroke="rgba(255,215,0,0.38)" stroke-width="1.5" stroke-dasharray="5,3"/>
+        <text x="8" y="137" font-family="JetBrains Mono,monospace" font-size="9" fill="rgba(255,215,0,0.7)">20 — Vigilance</text>
+        <line x1="0" y1="182" x2="420" y2="182" stroke="rgba(0,255,157,0.22)" stroke-width="1" stroke-dasharray="4,4"/>
+        <text x="8" y="179" font-family="JetBrains Mono,monospace" font-size="9" fill="rgba(0,255,157,0.5)">12 — Euphorie</text>
+        <polyline points="0,162 50,156 100,150 150,144 200,138 250,126 300,112 350,96 400,84 420,80" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
+        <polyline id="vix-line" points="0,172 50,165 100,158 150,151 200,143 250,130 300,114 350,95 400,81 420,76" fill="none" stroke="#ffd700" stroke-width="2.5"/>
+        <polygon points="336,205 348,190 360,205" fill="#ff4d4d" opacity=".9"/>
+        <text x="330" y="216" font-family="JetBrains Mono,monospace" font-size="8" fill="white">PEUR ▲</text>
+        <polygon points="68,128 80,143 92,128" fill="#00ff9d" opacity=".9"/>
+        <text x="63" y="126" font-family="JetBrains Mono,monospace" font-size="8" fill="#000">CALME ✓</text>
+      </svg>
+      <div class="vix-table" aria-label="Tableau VIX Monitor">
+        <div class="tbl-header">VIX MONITOR</div>
+        <div class="tbl-section">DONNÉES</div>
+        <div class="tbl-row"><div class="tbl-cell">VIX</div><div class="tbl-val" style="color:#ffd700" id="td-vix">22.4</div></div>
+        <div class="tbl-row"><div class="tbl-cell">SMA 20</div><div class="tbl-val" style="color:rgba(255,255,255,0.4)">19.8</div></div>
+        <div class="tbl-row"><div class="tbl-cell">High 52s</div><div class="tbl-val" style="color:#ff4d4d">45.2</div></div>
+        <div class="tbl-row"><div class="tbl-cell">Low 52s</div><div class="tbl-val" style="color:#00ff9d">11.9</div></div>
+        <div class="tbl-row"><div class="tbl-cell">Range 52s</div><div class="tbl-val" style="color:#ffd700" id="td-range">31%</div></div>
+        <div class="tbl-section">ANALYSE</div>
+        <div class="tbl-row"><div class="tbl-cell">Zone</div><div class="tbl-val" style="color:#ffd700">VIGILANCE</div></div>
+        <div class="tbl-row"><div class="tbl-cell">Tendance</div><div class="tbl-val" style="color:#ff4d4d">Hausse ▲</div></div>
+        <div class="tbl-row"><div class="tbl-cell">Signal</div><div class="tbl-val" style="color:#ffd700">PRUDENCE</div></div>
+        <div class="tbl-section">NIVEAUX</div>
+        <div class="tbl-footer">Euphorie &lt;12 · Calme &lt;20 · Peur &gt;30 · Panique &gt;40</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STATS -->
+<div class="container">
+  <div class="stats-strip reveal">
+    <div class="stat-item"><span class="stat-num" data-target="4">0</span><span class="stat-label">zones analysées</span></div>
+    <div class="stat-item"><span class="stat-num" data-target="52">0</span><span class="stat-label">semaines de range</span></div>
+    <div class="stat-item"><span class="stat-num" data-target="4">0</span><span class="stat-label">alertes intégrées</span></div>
+    <div class="stat-item"><span class="stat-num" data-target="1">0</span><span class="stat-label">signal clair</span></div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section class="section" id="features">
+  <div class="container">
+    <div class="reveal-l"><span class="section-tag">Fonctionnalités</span></div>
+    <div class="reveal-l"><h2>Conçu pour les traders<br>qui respectent la volatilité</h2></div>
+    <div class="reveal-l"><p class="section-sub">Chaque composant réduit l'incertitude et accélère la prise de décision.</p></div>
+    <div class="features-grid reveal">
+      <div class="feature-card"><div class="feat-icon">🟢</div><h3>4 zones de marché</h3><p>Euphorie, Calme, Vigilance et Peur extrême. Couleur du fond et du tracé adaptées dynamiquement à chaque zone.</p></div>
+      <div class="feature-card"><div class="feat-icon">📊</div><h3>SMA 20 intégrée</h3><p>Moyenne mobile sur 20 jours en overlay pour identifier instantanément la tendance du VIX.</p></div>
+      <div class="feature-card"><div class="feat-icon">📈</div><h3>Range 52 semaines</h3><p>High et Low annuels calculés automatiquement. Le % de range situe le VIX dans son contexte historique.</p></div>
+      <div class="feature-card"><div class="feat-icon">⚡</div><h3>Signaux visuels</h3><p>Labels automatiques aux croisements des niveaux 20 et 30 — PEUR, BAISSE, &gt;20, CALME — avec couleur contextuelle.</p></div>
+      <div class="feature-card"><div class="feat-icon">🔔</div><h3>4 alertes préconfigurées</h3><p>VIX &gt;30, &lt;30, &gt;20, &lt;20 — prêtes à activer en un clic. Notifications en temps réel sur TradingView.</p></div>
+      <div class="feature-card"><div class="feat-icon">🗂</div><h3>Tableau de bord complet</h3><p>Panel top-right avec VIX, SMA, High/Low 52s, rang, zone, tendance et signal — tout sans quitter le graphique.</p></div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ZONES TABLE -->
+<section class="section">
+  <div class="container">
+    <div class="reveal"><span class="section-tag">Composition</span></div>
+    <div class="reveal"><h2>Un niveau, un signal</h2></div>
+    <div class="reveal"><p class="section-sub">Quatre seuils objectifs, codés couleur, pour ne jamais douter de la zone de marché.</p></div>
+    <div class="reveal zones-wrap">
+      <table class="zones-table">
+        <thead>
+          <tr><th>Niveau VIX</th><th>Zone</th><th>Couleur</th><th>Signal</th><th>Contexte</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="color:var(--calm);font-weight:700">&lt; 12</td>
+            <td>Euphorie</td>
+            <td><span class="zone-dot" style="background:var(--calm)"></span>Vert vif</td>
+            <td><span class="badge" style="background:rgba(0,255,157,.12);color:var(--calm)">ACHETER</span></td>
+            <td style="color:var(--txt2);font-size:.78rem">Complaisance maximale</td>
+          </tr>
+          <tr>
+            <td style="color:var(--calm);font-weight:700">12 – 20</td>
+            <td>Marché calme</td>
+            <td><span class="zone-dot" style="background:var(--calm)"></span>Vert</td>
+            <td><span class="badge" style="background:rgba(0,255,157,.12);color:var(--calm)">ACHETER</span></td>
+            <td style="color:var(--txt2);font-size:.78rem">Conditions optimales pour les longs</td>
+          </tr>
+          <tr>
+            <td style="color:var(--warn);font-weight:700">20 – 30</td>
+            <td>Vigilance</td>
+            <td><span class="zone-dot" style="background:var(--warn)"></span>Jaune</td>
+            <td><span class="badge" style="background:rgba(255,215,0,.1);color:var(--warn)">PRUDENCE</span></td>
+            <td style="color:var(--txt2);font-size:.78rem">Incertitude croissante</td>
+          </tr>
+          <tr>
+            <td style="color:var(--fear);font-weight:700">30 – 40</td>
+            <td>Peur extrême</td>
+            <td><span class="zone-dot" style="background:var(--fear)"></span>Rouge</td>
+            <td><span class="badge" style="background:rgba(255,77,77,.12);color:var(--fear)">VENDRE / CASH</span></td>
+            <td style="color:var(--txt2);font-size:.78rem">Position défensive recommandée</td>
+          </tr>
+          <tr>
+            <td style="color:var(--fear);font-weight:700">&gt; 40</td>
+            <td>Panique</td>
+            <td><span class="zone-dot" style="background:#ff3333"></span>Rouge vif</td>
+            <td><span class="badge" style="background:rgba(255,0,0,.15);color:#ff7777">PANIQUE</span></td>
+            <td style="color:var(--txt2);font-size:.78rem">Crise — opportunité contrariante possible</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- HOW IT WORKS -->
+<section class="section" id="how">
+  <div class="container">
+    <div class="reveal-l"><span class="section-tag">Méthode</span></div>
+    <div class="reveal-l"><h2>Un signal, pas une opinion</h2></div>
+    <div class="reveal-l"><p class="section-sub">Objectif, reproductible, instantané. La logique derrière chaque affichage.</p></div>
+    <div class="steps">
+      <div class="step reveal">
+        <div class="step-num">01</div>
+        <div>
+          <h3>Récupération des données VIX</h3>
+          <p>Importé en timeframe journalier via <code>request.security("VIX","D",close)</code> — disponible sur tous les marchés TradingView, indépendamment du graphique actif.</p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="step-num">02</div>
+        <div>
+          <h3>Calcul des indicateurs dérivés</h3>
+          <p>SMA 20 jours, High et Low sur 52 semaines, et pourcentage de range annuel calculés automatiquement à chaque bougie.</p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="step-num">03</div>
+        <div>
+          <h3>Détermination de la zone</h3>
+          <p>Comparaison aux seuils 12, 20, 30 et 40 pour classifier la zone de marché et dériver couleur, bgcolor et signal de trading.</p>
+        </div>
+      </div>
+      <div class="step reveal">
+        <div class="step-num">04</div>
+        <div>
+          <h3>Affichage et alertes</h3>
+          <p>Tableau mis à jour en temps réel. Labels placés aux croisements automatiquement. Les quatre alertes se déclenchent dès que le VIX franchit un niveau clé.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section class="section" id="pricing">
+  <div class="container" style="text-align:center">
+    <div class="reveal"><span class="section-tag" style="justify-content:center">Tarif</span></div>
+    <div class="reveal"><h2>Simple et transparent</h2></div>
+    <div class="reveal"><p class="section-sub" style="margin:0 auto 3rem">Un accès complet, sans surprise, sans engagement.</p></div>
+    <div class="reveal">
+      <div class="pricing-card">
+        <div class="pricing-top">✦ Accès complet</div>
+        <div class="price-block">
+          <div class="price-num"><sup>€</sup>5</div>
+          <div class="price-period">par mois · Résiliable à tout moment</div>
+        </div>
+        <p class="price-note">Sans engagement · Accès TradingView sous 24h</p>
+        <ul class="feat-list">
+          <li>VIX Monitor — Pine Script v5 complet</li>
+          <li>4 zones de volatilité avec bgcolor dynamique</li>
+          <li>SMA 20 + Range 52 semaines intégrés</li>
+          <li>Signaux visuels aux croisements clés</li>
+          <li>4 alertes TradingView préconfigurées</li>
+          <li>Tableau de bord top-right personnalisé</li>
+          <li>Compatible actions, indices, crypto, forex</li>
+          <li>Mises à jour incluses à vie</li>
+        </ul>
+        <a href="https://fr.tradingview.com/script/UxK5CHaO/" class="btn-full" target="_blank" rel="noopener">Accéder à l'indicateur →</a>
+        <p class="secure-note">Paiement sécurisé · Accès TradingView sous 24h</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="section" id="faq">
+  <div class="container">
+    <div class="reveal" style="text-align:center"><span class="section-tag" style="justify-content:center">FAQ</span></div>
+    <div class="reveal" style="text-align:center"><h2 style="margin-bottom:3rem">Questions fréquentes</h2></div>
+    <div class="faq-list reveal">
+      <details>
+        <summary>Faut-il un abonnement TradingView payant ?</summary>
+        <p>Non, l'indicateur fonctionne sur le plan gratuit. Un plan Essential ou supérieur est recommandé pour les alertes en continu sans expiration.</p>
+      </details>
+      <details>
+        <summary>Sur quels marchés fonctionne le VIX Monitor ?</summary>
+        <p>Compatible avec tous les marchés TradingView : actions, indices (CAC40, S&P500, DAX…), cryptomonnaies, forex et matières premières. Le VIX est importé directement, indépendamment du symbole affiché.</p>
+      </details>
+      <details>
+        <summary>Puis-je personnaliser les niveaux et les couleurs ?</summary>
+        <p>Les seuils (12, 20, 30, 40) sont définis dans le code Pine Script et ajustables directement. Les couleurs et la position du tableau sont modifiables dans les réglages de l'indicateur.</p>
+      </details>
+      <details>
+        <summary>Comment accéder à l'indicateur après paiement ?</summary>
+        <p>Vous recevez une invitation sur votre compte TradingView dans les 24h. L'indicateur apparaît dans votre bibliothèque sous "Scripts invités".</p>
+      </details>
+      <details>
+        <summary>L'indicateur génère-t-il des signaux automatiques ?</summary>
+        <p>Non. Le VIX Monitor est un outil d'aide à la décision. L'interprétation et la décision finale restent entièrement à votre discrétion.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- CTA FINAL -->
+<section class="cta-section">
+  <div class="cta-glow" aria-hidden="true"></div>
+  <div class="container">
+    <div class="reveal"><h2>Tradez avec la volatilité,<br>pas contre elle.</h2></div>
+    <div class="reveal"><p>Rejoignez les traders qui lisent le marché avec la clarté du VIX.</p></div>
+    <div class="reveal">
+      <a href="https://fr.tradingview.com/script/UxK5CHaO/" class="btn-primary" target="_blank" rel="noopener" style="font-size:1rem;padding:1.1rem 3rem">Démarrer pour 5 € / mois</a>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <a class="footer-logo" href="#"><span>[</span>VIX_MONITOR<span>]</span></a>
+  <div>Indicateur Pine Script v5 pour TradingView · © 2026</div>
+  <div class="disclaimer">Les performances passées ne préjugent pas des performances futures. Le trading comporte des risques de perte en capital. Le VIX Monitor est un outil d'analyse, pas un conseil en investissement.</div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ── CANVAS BACKGROUND ── */
+  var canvas = document.getElementById('bg-canvas');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+
+  function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  var mox = window.innerWidth / 2;
+  var moy = window.innerHeight / 2;
+  window.addEventListener('mousemove', function(e) { mox = e.clientX; moy = e.clientY; });
+
+  /* Particles */
+  function Dot() { this.reset(); }
+  Dot.prototype.reset = function() {
+    this.x = Math.random() * W;
+    this.y = Math.random() * H;
+    this.vx = (Math.random() - 0.5) * 0.023;
+    this.vy = (Math.random() - 0.5) * 0.023;
+    this.r  = Math.random() * 1.3 + 0.3;
+    this.a  = Math.random() * 0.42 + 0.1;
+    var r = Math.random();
+    this.c = r < 0.14 ? '0,255,157' : r < 0.28 ? '167,139,250' : '80,80,180';
+  };
+  Dot.prototype.step = function() {
+    this.x += this.vx; this.y += this.vy;
+    if (this.x < -10 || this.x > W + 10 || this.y < -10 || this.y > H + 10) this.reset();
+  };
+  Dot.prototype.draw = function() {
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.r, 0, 6.2832);
+    ctx.fillStyle = 'rgba(' + this.c + ',' + this.a + ')';
+    ctx.fill();
+  };
+
+  var dots = [];
+  for (var i = 0; i < 160; i++) dots.push(new Dot());
+
+  /* Orbs */
+  var orbs = [
+    { fx: 0.2,  fy: 0.3,  r: 200, c: '0,255,157',   a: 0.022, p: 0, ps: 0.0001 },
+    { fx: 0.78, fy: 0.55, r: 250, c: '167,139,250',  a: 0.028, p: 2, ps: 0.00007 },
+    { fx: 0.5,  fy: 0.85, r: 160, c: '255,77,77',    a: 0.018, p: 4, ps: 0.00013 }
+  ];
+
+  /* Wave config */
+  var waves = [
+    { c: '0,255,157',  a: 0.025, f: 0.007, amp: 26, sp: 0.06,  yo: 0.83 },
+    { c: '167,139,250',a: 0.032, f: 0.005, amp: 18, sp: 0.043, yo: 0.88 },
+    { c: '255,77,77',  a: 0.018, f: 0.011, amp: 12, sp: 0.083, yo: 0.93 }
+  ];
+
+  var t = 0;
+
+  function frame() {
+    ctx.clearRect(0, 0, W, H);
+
+    /* Grid */
+    ctx.strokeStyle = 'rgba(70,70,150,0.035)';
+    ctx.lineWidth = 1;
+    for (var x = 0; x < W; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (var y = 0; y < H; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    /* Orbs */
+    orbs.forEach(function(o) {
+      var cx = o.fx * W + Math.sin(t * o.ps + o.p) * 50;
+      var cy = o.fy * H + Math.cos(t * o.ps + o.p) * 35;
+      var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, o.r);
+      g.addColorStop(0, 'rgba(' + o.c + ',' + o.a + ')');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+    });
+
+    /* Mouse glow */
+    var mg = ctx.createRadialGradient(mox, moy, 0, mox, moy, 260);
+    mg.addColorStop(0, 'rgba(167,139,250,0.032)');
+    mg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = mg;
+    ctx.fillRect(0, 0, W, H);
+
+    /* Connections */
+    for (var i = 0; i < dots.length; i++) {
+      for (var j = i + 1; j < dots.length; j++) {
+        var dx = dots[i].x - dots[j].x;
+        var dy = dots[i].y - dots[j].y;
+        var d  = Math.sqrt(dx * dx + dy * dy);
+        if (d < 95) {
+          ctx.beginPath();
+          ctx.moveTo(dots[i].x, dots[i].y);
+          ctx.lineTo(dots[j].x, dots[j].y);
+          ctx.strokeStyle = 'rgba(90,90,190,' + (0.06 * (1 - d / 95)) + ')';
+          ctx.lineWidth = 0.5;
+          ctx.stroke();
+        }
+      }
+    }
+
+    /* Dots */
+    dots.forEach(function(d) { d.step(); d.draw(); });
+
+    /* Waves */
+    waves.forEach(function(w) {
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (var x = 0; x <= W; x += 3) {
+        var y = H * w.yo + Math.sin(x * w.f + t * w.sp) * w.amp + Math.sin(x * w.f * 1.8 + t * w.sp * 0.55) * w.amp * 0.38;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(' + w.c + ',' + w.a + ')';
+      ctx.fill();
+    });
+
+    t++;
+    requestAnimationFrame(frame);
+  }
+  frame();
+
+  /* ── NAV SCROLL ── */
+  var nav = document.getElementById('nav');
+  window.addEventListener('scroll', function() {
+    if (window.scrollY > 60) { nav.classList.add('scrolled'); }
+    else { nav.classList.remove('scrolled'); }
+  });
+
+  /* ── SCROLL REVEAL ── */
+  var revEls = document.querySelectorAll('.reveal, .reveal-l');
+  if ('IntersectionObserver' in window) {
+    var ro = new IntersectionObserver(function(entries) {
+      entries.forEach(function(e) {
+        if (!e.isIntersecting) return;
+        e.target.classList.add('visible');
+        var kids = e.target.querySelectorAll('.feature-card, .step');
+        kids.forEach(function(c, i) {
+          c.style.opacity = '0';
+          c.style.transform = 'translateY(16px)';
+          setTimeout(function() {
+            c.style.transition = 'opacity .55s ease, transform .55s ease';
+            c.style.opacity = '1';
+            c.style.transform = 'none';
+          }, i * 80);
+        });
+      });
+    }, { threshold: 0.1 });
+    revEls.forEach(function(el) { ro.observe(el); });
+  } else {
+    revEls.forEach(function(el) { el.classList.add('visible'); });
+  }
+
+  /* ── STAT COUNTERS ── */
+  var statEls = document.querySelectorAll('.stat-num[data-target]');
+  if ('IntersectionObserver' in window) {
+    var co = new IntersectionObserver(function(entries) {
+      entries.forEach(function(e) {
+        if (!e.isIntersecting) return;
+        var el = e.target;
+        var target = parseInt(el.getAttribute('data-target'), 10);
+        var count = 0;
+        var step = Math.max(1, Math.ceil(target / 35));
+        var iv = setInterval(function() {
+          count = Math.min(count + step, target);
+          el.textContent = count;
+          if (count >= target) clearInterval(iv);
+        }, 35);
+        co.unobserve(el);
+      });
+    }, { threshold: 0.5 });
+    statEls.forEach(function(el) { co.observe(el); });
+  } else {
+    statEls.forEach(function(el) { el.textContent = el.getAttribute('data-target'); });
+  }
+
+  /* ── VIX TABLE FLICKER ── */
+  var vixEl   = document.getElementById('td-vix');
+  var rangeEl = document.getElementById('td-range');
+  setInterval(function() {
+    if (vixEl)   vixEl.textContent   = (22.4 + (Math.random() - 0.5) * 0.5).toFixed(1);
+    if (rangeEl) rangeEl.textContent = Math.round(31 + (Math.random() - 0.5) * 3) + '%';
+  }, 5000);
+
+  /* ── VIX LINE MICRO-ANIMATION ── */
+  var vl = document.getElementById('vix-line');
+  if (vl) {
+    var base = [[0,172],[50,165],[100,158],[150,151],[200,143],[250,130],[300,114],[350,95],[400,81],[420,76]];
+    var ph = 0;
+    setInterval(function() {
+      ph += 0.017;
+      var pts = base.map(function(p, i) {
+        return p[0] + ',' + (p[1] + Math.sin(ph + i * 0.65) * 1.8).toFixed(1);
+      });
+      vl.setAttribute('points', pts.join(' '));
+    }, 75);
+  }
+
+}());
+</script>
+</body>
+</html>
